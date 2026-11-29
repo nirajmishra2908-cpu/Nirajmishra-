@@ -1,0 +1,2141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Sky Dash — 2D Arcade Rocket Game</title>
+    <meta name="description" content="Pilot a rocket through falling asteroids, collect Shield and Speed Boost power-ups, and set a new high score in Sky Dash." />
+    <meta property="og:title" content="Sky Dash — 2D Arcade Rocket Game" />
+    <meta property="og:description" content="Pilot a rocket through falling asteroids, collect Shield and Speed Boost power-ups, and set a new high score in Sky Dash." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <style>
+      /* =========================================================================
+         Sky Dash — Global Styles & Design Tokens
+         Single-file CSS with 60-30-10 dark space palette and responsive layout
+         ========================================================================= */
+      :root {
+        --bg-canvas: #070b18;
+        --bg-panel: #10172b;
+        --bg-surface: #18223d;
+        --border-subtle: rgba(148, 163, 184, 0.2);
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --accent-rocket: #f97316;
+        --accent-gold: #facc15;
+        --accent-shield: #38bdf8;
+        --accent-boost: #34d399;
+        --accent-danger: #ef4444;
+        --radius-lg: 14px;
+        --radius-md: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at 50% 20%, #111b36 0%, var(--bg-canvas) 75%);
+        color: var(--text-primary);
+        font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+
+      /* Main centered arcade shell */
+      .arcade-shell {
+        width: 100%;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        gap: 10px;
+      }
+
+      /* Game cabinet container */
+      .game-frame {
+        width: 100%;
+        max-width: 540px;
+        height: 100%;
+        max-height: 820px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      }
+
+      /* Top HUD Bar: Score, Best, Lives, Controls */
+      .hud-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .hud-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .game-title {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .hud-metrics {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metric-item {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1.15;
+      }
+
+      .metric-label {
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+
+      .metric-value {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .metric-value.boosted {
+        color: var(--accent-boost);
+      }
+
+      .lives-display {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 20px;
+      }
+
+      .life-heart {
+        width: 16px;
+        height: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.2s ease, opacity 0.2s ease;
+      }
+
+      .life-heart.lost {
+        opacity: 0.22;
+        transform: scale(0.85);
+      }
+
+      .lives-count-text {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-secondary);
+        margin-left: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      /* Buttons */
+      .icon-btn {
+        height: 40px;
+        min-width: 40px;
+        padding: 0 12px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-subtle);
+        background: rgba(15, 23, 42, 0.7);
+        color: var(--text-primary);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+      }
+
+      .icon-btn:hover {
+        background: rgba(30, 41, 59, 0.95);
+        border-color: rgba(148, 163, 184, 0.45);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.96);
+      }
+
+      .icon-btn:focus-visible,
+      .primary-btn:focus-visible,
+      .touch-btn:focus-visible {
+        outline: 2px solid var(--accent-shield);
+        outline-offset: 2px;
+      }
+
+      .icon-btn.muted {
+        color: var(--text-secondary);
+      }
+
+      .icon-btn.active-sensor {
+        border-color: var(--accent-shield);
+        background: rgba(56, 189, 248, 0.14);
+        color: #bae6fd;
+      }
+
+      /* Active Power-up Status Strip */
+      .powerup-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 14px;
+        min-height: 30px;
+        background: rgba(11, 16, 32, 0.9);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      .powerup-status {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        color: var(--text-secondary);
+      }
+
+      .status-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+      }
+
+      .status-item.shield-active {
+        color: var(--accent-shield);
+      }
+
+      .status-item.boost-active {
+        color: var(--accent-boost);
+      }
+
+      .status-item.tilt-active {
+        color: #bae6fd;
+      }
+
+      .tilt-meter {
+        display: inline-flex;
+        align-items: center;
+        width: 44px;
+        height: 6px;
+        border-radius: 3px;
+        background: rgba(148, 163, 184, 0.22);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .tilt-meter-dot {
+        width: 8px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--accent-shield);
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .boost-bar-track {
+        width: 56px;
+        height: 5px;
+        background: rgba(148, 163, 184, 0.22);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .boost-bar-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, var(--accent-boost), var(--accent-gold));
+        transform-origin: left center;
+        transition: width 0.08s linear;
+      }
+
+      /* Canvas Stage Wrapper */
+      .stage-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        background: var(--bg-canvas);
+        overflow: hidden;
+      }
+
+      canvas#gameCanvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      /* Overlay Screens (Title, Pause, Game Over) */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(7, 11, 24, 0.8);
+        backdrop-filter: blur(6px);
+        transition: opacity 0.2s ease;
+        z-index: 10;
+      }
+
+      .overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 380px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        padding: 24px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      }
+
+      .modal-title {
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+        color: var(--text-primary);
+      }
+
+      .modal-subtitle {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--text-secondary);
+        margin-bottom: 18px;
+      }
+
+      /* Concise Guide List on Title Screen */
+      .guide-list {
+        text-align: left;
+        border-top: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+        padding: 14px 0;
+        margin-bottom: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 13px;
+        line-height: 1.4;
+        color: var(--text-secondary);
+      }
+
+      .guide-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .guide-swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-top: 4px;
+        flex-shrink: 0;
+      }
+
+      .guide-row strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      /* Score Summary Grid on Game Over */
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        padding: 14px 0;
+        margin-bottom: 18px;
+        border-top: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .summary-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .summary-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .summary-val {
+        font-size: 22px;
+        font-weight: 800;
+        color: var(--text-primary);
+      }
+
+      .new-best-note {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--accent-gold);
+        margin-bottom: 14px;
+      }
+
+      .new-best-note.hidden {
+        display: none;
+      }
+
+      .primary-btn {
+        width: 100%;
+        height: 46px;
+        padding: 0 24px;
+        border: none;
+        border-radius: var(--radius-md);
+        background: linear-gradient(135deg, var(--accent-rocket), #ea580c);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: 0 8px 20px rgba(249, 115, 22, 0.35);
+        transition: transform 0.14s ease, filter 0.14s ease;
+      }
+
+      .primary-btn:hover {
+        filter: brightness(1.08);
+      }
+
+      .primary-btn:active {
+        transform: scale(0.98);
+      }
+
+      .secondary-link-btn {
+        margin-top: 10px;
+        width: 100%;
+        height: 40px;
+        background: transparent;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .secondary-link-btn:hover {
+        color: var(--text-primary);
+        border-color: rgba(148, 163, 184, 0.45);
+      }
+
+      /* Mobile-Friendly Controls Bar */
+      .touch-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 10px 14px;
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .touch-btn {
+        height: 50px;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        background: rgba(15, 23, 42, 0.78);
+        color: var(--text-primary);
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        touch-action: none;
+        transition: background-color 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+      }
+
+      .touch-btn.active,
+      .touch-btn:active {
+        background: rgba(56, 189, 248, 0.18);
+        border-color: var(--accent-shield);
+        transform: scale(0.98);
+      }
+
+      .controls-hint {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      @media (max-width: 600px) {
+        .arcade-shell {
+          padding: 0;
+        }
+        .game-frame {
+          max-width: 100%;
+          max-height: 100dvh;
+          border-radius: 0;
+          border: none;
+        }
+        .game-title {
+          display: none;
+        }
+        .hud-bar {
+          padding: 8px 10px;
+          gap: 8px;
+        }
+        .hud-metrics {
+          gap: 10px;
+        }
+        .icon-btn {
+          padding: 0 9px;
+          font-size: 12px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="arcade-shell">
+      <section class="game-frame" aria-label="Sky Dash Arcade Cabinet">
+        <!-- Top HUD Bar -->
+        <header class="hud-bar">
+          <div class="hud-brand">
+            <span class="game-title">Sky Dash</span>
+            <div class="hud-metrics">
+              <div class="metric-item">
+                <span class="metric-label">Score</span>
+                <span id="hudScore" class="metric-value">0</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Best</span>
+                <span id="hudBest" class="metric-value">0</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Lives</span>
+                <div class="lives-display" id="hudLives" aria-label="3 lives remaining"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="tiltToggleBtn" class="icon-btn muted" type="button" aria-pressed="false" title="Toggle phone tilt sensor steering">
+              <span aria-hidden="true">⌖</span>
+              <span id="tiltLabel">Tilt Off</span>
+            </button>
+            <button id="musicToggleBtn" class="icon-btn" type="button" aria-pressed="true" title="Toggle background music">
+              <span id="musicIcon" aria-hidden="true">♪</span>
+              <span id="musicLabel">Music On</span>
+            </button>
+            <button id="pauseBtn" class="icon-btn" type="button" title="Pause or resume game" hidden>
+              Pause
+            </button>
+          </div>
+        </header>
+
+        <!-- Power-Up & Sensor Status Bar -->
+        <div class="powerup-strip" aria-live="polite">
+          <div class="powerup-status">
+            <span id="shieldStatus" class="status-item">Shield: None</span>
+            <span aria-hidden="true">·</span>
+            <span id="boostStatus" class="status-item">Multiplier: 1x</span>
+            <span id="tiltStatusSep" aria-hidden="true" hidden>·</span>
+            <span id="tiltStatus" class="status-item tilt-active" hidden>
+              <span>Tilt</span>
+              <span class="tilt-meter" aria-hidden="true">
+                <span id="tiltMeterDot" class="tilt-meter-dot"></span>
+              </span>
+            </span>
+          </div>
+          <div id="boostBarTrack" class="boost-bar-track" hidden>
+            <div id="boostBarFill" class="boost-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- Playfield Canvas & State Overlays -->
+        <div class="stage-wrap">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Title / Start Overlay -->
+          <div id="titleOverlay" class="overlay">
+            <div class="modal-card">
+              <h1 class="modal-title">Sky Dash</h1>
+              <p class="modal-subtitle">
+                Steer your rocket through falling asteroids. Survive every second to build your high score.
+              </p>
+
+              <div class="guide-list">
+                <div class="guide-row">
+                  <span class="guide-swatch" style="background: #f97316;"></span>
+                  <div><strong>Controls:</strong> Arrow keys (or A / D), tap Left / Right, bottom pads, or enable <strong>Tilt</strong> for phone motion sensors.</div>
+                </div>
+                <div class="guide-row">
+                  <span class="guide-swatch" style="background: #38bdf8;"></span>
+                  <div><strong>Shield Power-Up:</strong> Absorbs one asteroid collision without losing a life.</div>
+                </div>
+                <div class="guide-row">
+                  <span class="guide-swatch" style="background: #34d399;"></span>
+                  <div><strong>Speed Boost:</strong> Surges forward and activates a 2x score multiplier for 6 seconds.</div>
+                </div>
+              </div>
+
+              <button id="startBtn" class="primary-btn" type="button">Start Game</button>
+            </div>
+          </div>
+
+          <!-- Pause Overlay -->
+          <div id="pauseOverlay" class="overlay hidden">
+            <div class="modal-card">
+              <h2 class="modal-title">Paused</h2>
+              <p class="modal-subtitle">Take a breather before diving back into the asteroid belt.</p>
+              <button id="resumeBtn" class="primary-btn" type="button">Resume Game</button>
+              <button id="quitToMenuBtn" class="secondary-link-btn" type="button">Back to Title</button>
+            </div>
+          </div>
+
+          <!-- Game Over Overlay -->
+          <div id="gameOverOverlay" class="overlay hidden">
+            <div class="modal-card">
+              <h2 class="modal-title">Game Over</h2>
+              <p id="newBestNote" class="new-best-note hidden">New Personal Best!</p>
+
+              <div class="summary-grid">
+                <div class="summary-cell">
+                  <span class="summary-label">Final Score</span>
+                  <span id="finalScoreVal" class="summary-val">0</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Best Score</span>
+                  <span id="finalBestVal" class="summary-val">0</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Survived</span>
+                  <span id="finalTimeVal" class="summary-val">0s</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Power-Ups</span>
+                  <span id="finalPowerUpsVal" class="summary-val">0</span>
+                </div>
+              </div>
+
+              <button id="restartBtn" class="primary-btn" type="button">Restart Game</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile-Friendly On-Screen Controls -->
+        <footer class="touch-controls" aria-label="Rocket steering controls">
+          <button id="leftTouchBtn" class="touch-btn" type="button" aria-label="Move rocket left">
+            <span aria-hidden="true">◀</span>
+            <span>Left</span>
+          </button>
+          <button id="rightTouchBtn" class="touch-btn" type="button" aria-label="Move rocket right">
+            <span>Right</span>
+            <span aria-hidden="true">▶</span>
+          </button>
+        </footer>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // =====================================================================
+        // 1. DOM REFERENCES & STORAGE KEYS
+        // =====================================================================
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const hudScore = document.getElementById("hudScore");
+        const hudBest = document.getElementById("hudBest");
+        const hudLives = document.getElementById("hudLives");
+        const musicToggleBtn = document.getElementById("musicToggleBtn");
+        const musicIcon = document.getElementById("musicIcon");
+        const musicLabel = document.getElementById("musicLabel");
+        const tiltToggleBtn = document.getElementById("tiltToggleBtn");
+        const tiltLabel = document.getElementById("tiltLabel");
+        const pauseBtn = document.getElementById("pauseBtn");
+
+        const shieldStatus = document.getElementById("shieldStatus");
+        const boostStatus = document.getElementById("boostStatus");
+        const tiltStatusSep = document.getElementById("tiltStatusSep");
+        const tiltStatus = document.getElementById("tiltStatus");
+        const tiltMeterDot = document.getElementById("tiltMeterDot");
+        const boostBarTrack = document.getElementById("boostBarTrack");
+        const boostBarFill = document.getElementById("boostBarFill");
+
+        const titleOverlay = document.getElementById("titleOverlay");
+        const pauseOverlay = document.getElementById("pauseOverlay");
+        const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+        const startBtn = document.getElementById("startBtn");
+        const resumeBtn = document.getElementById("resumeBtn");
+        const quitToMenuBtn = document.getElementById("quitToMenuBtn");
+        const restartBtn = document.getElementById("restartBtn");
+
+        const newBestNote = document.getElementById("newBestNote");
+        const finalScoreVal = document.getElementById("finalScoreVal");
+        const finalBestVal = document.getElementById("finalBestVal");
+        const finalTimeVal = document.getElementById("finalTimeVal");
+        const finalPowerUpsVal = document.getElementById("finalPowerUpsVal");
+
+        const leftTouchBtn = document.getElementById("leftTouchBtn");
+        const rightTouchBtn = document.getElementById("rightTouchBtn");
+
+        const STORAGE_HIGH_SCORE = "skyDashHighScore";
+        const STORAGE_MUSIC_PREF = "skyDashMusicEnabled";
+        const STORAGE_TILT_PREF = "skyDashTiltEnabled";
+        const REDUCED_MOTION = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        // =====================================================================
+        // 2. WEB AUDIO API SYNTHESIZER (BACKGROUND MUSIC + ARCADE SFX)
+        // =====================================================================
+        const AudioEngine = {
+          ctx: null,
+          musicEnabled: loadMusicPreference(),
+          musicTimer: null,
+          stepIndex: 0,
+          isPlayingMusic: false,
+
+          // Upbeat chiptune melody & bassline (frequencies in Hz)
+          melodyNotes: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33],
+          bassNotes: [130.81, 130.81, 164.81, 164.81, 174.61, 174.61, 196.0, 146.83],
+
+          ensureContext() {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+          },
+
+          playTone(freq, duration, type, volume, slideTo) {
+            if (!this.musicEnabled) return;
+            this.ensureContext();
+            if (!this.ctx) return;
+
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = type || "sine";
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) {
+              osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            }
+
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          },
+
+          // Sound effects always respect mute state
+          playStart() {
+            this.playTone(440, 0.08, "triangle", 0.12);
+            setTimeout(() => this.playTone(587.33, 0.08, "triangle", 0.12), 70);
+            setTimeout(() => this.playTone(880, 0.16, "triangle", 0.14), 140);
+          },
+
+          playShieldPickup() {
+            this.playTone(523.25, 0.1, "sine", 0.14);
+            setTimeout(() => this.playTone(783.99, 0.16, "triangle", 0.15), 80);
+          },
+
+          playBoostPickup() {
+            this.playTone(440, 0.08, "sawtooth", 0.08, 880);
+            setTimeout(() => this.playTone(659.25, 0.1, "triangle", 0.12, 1046.5), 75);
+            setTimeout(() => this.playTone(880, 0.16, "triangle", 0.14, 1318.5), 150);
+          },
+
+          playShieldBreak() {
+            this.playTone(720, 0.14, "triangle", 0.15, 240);
+            setTimeout(() => this.playTone(420, 0.18, "sine", 0.12, 180), 60);
+          },
+
+          playHit() {
+            this.playTone(170, 0.22, "sawtooth", 0.16, 55);
+            setTimeout(() => this.playTone(110, 0.24, "square", 0.1, 45), 50);
+          },
+
+          playGameOver() {
+            this.playTone(392, 0.16, "triangle", 0.13);
+            setTimeout(() => this.playTone(329.63, 0.16, "triangle", 0.13), 150);
+            setTimeout(() => this.playTone(261.63, 0.36, "sawtooth", 0.11, 130.81), 300);
+          },
+
+          startMusic() {
+            if (!this.musicEnabled || this.isPlayingMusic) return;
+            this.ensureContext();
+            if (!this.ctx) return;
+
+            this.isPlayingMusic = true;
+            const intervalMs = 190;
+
+            this.musicTimer = setInterval(() => {
+              if (!this.musicEnabled || !this.isPlayingMusic || !this.ctx) return;
+              if (this.ctx.state === "suspended") return;
+
+              const idx = this.stepIndex % this.melodyNotes.length;
+              const speedFactor = state.boostTimer > 0 ? 1.122 : 1; // Slight key lift during Speed Boost
+
+              // Soft bass pulse
+              this.playTone(this.bassNotes[idx] * speedFactor, 0.14, "triangle", 0.045);
+
+              // Lead arpeggio note on alternating beats
+              if (this.stepIndex % 2 === 0 || state.boostTimer > 0) {
+                this.playTone(this.melodyNotes[idx] * speedFactor, 0.12, "sine", 0.038);
+              }
+
+              this.stepIndex++;
+            }, intervalMs);
+          },
+
+          stopMusic() {
+            this.isPlayingMusic = false;
+            if (this.musicTimer) {
+              clearInterval(this.musicTimer);
+              this.musicTimer = null;
+            }
+          },
+
+          toggleMusic() {
+            this.musicEnabled = !this.musicEnabled;
+            saveMusicPreference(this.musicEnabled);
+            updateMusicButtonUI();
+
+            if (this.musicEnabled) {
+              this.ensureContext();
+              this.playTone(659.25, 0.1, "triangle", 0.1);
+              if (state.mode === "PLAYING") {
+                this.startMusic();
+              }
+            } else {
+              this.stopMusic();
+            }
+          }
+        };
+
+        // =====================================================================
+        // 3. GAME STATE & CONFIGURATION
+        // =====================================================================
+        const BOOST_DURATION = 6.0; // Seconds Speed Boost lasts
+        const BOOST_MULTIPLIER = 2; // 2x score multiplier during Speed Boost
+        const MAX_LIVES = 3;
+
+        const state = {
+          mode: "TITLE_MENU", // 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER'
+          width: 480,
+          height: 700,
+          score: 0,
+          bestScore: loadHighScore(),
+          lives: MAX_LIVES,
+          elapsedTime: 0,
+          secondAccumulator: 0,
+          powerUpsCollected: 0,
+
+          // Power-up states
+          hasShield: false,
+          shieldPulse: 0,
+          boostTimer: 0,
+          scoreMultiplier: 1,
+
+          // Spawn timers
+          asteroidSpawnTimer: 0,
+          powerUpSpawnTimer: 6.5,
+
+          // Visual feedback
+          shakeTime: 0,
+          shakeStrength: 0,
+          flashAlpha: 0,
+          flashColor: "#38bdf8",
+
+          // Entities
+          stars: [],
+          asteroids: [],
+          powerUps: [],
+          particles: [],
+          floatingTexts: []
+        };
+
+        const player = {
+          x: 240,
+          y: 600,
+          width: 34,
+          height: 46,
+          speed: 350,
+          vx: 0,
+          tilt: 0,
+          invulnTimer: 0,
+          thrustPhase: 0
+        };
+
+        const input = {
+          left: false,
+          right: false,
+          pointerActive: false,
+          pointerSide: 0 // -1 left, 1 right
+        };
+
+        // =====================================================================
+        // 4. LOCAL STORAGE HELPERS
+        // =====================================================================
+        function loadHighScore() {
+          try {
+            const raw = localStorage.getItem(STORAGE_HIGH_SCORE);
+            const parsed = parseInt(raw || "0", 10);
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+          } catch {
+            return 0;
+          }
+        }
+
+        function saveHighScore(value) {
+          try {
+            localStorage.setItem(STORAGE_HIGH_SCORE, String(value));
+          } catch {
+            // Ignore storage quota or private browsing errors
+          }
+        }
+
+        function loadMusicPreference() {
+          try {
+            const raw = localStorage.getItem(STORAGE_MUSIC_PREF);
+            return raw === null ? true : raw === "true";
+          } catch {
+            return true;
+          }
+        }
+
+        function saveMusicPreference(enabled) {
+          try {
+            localStorage.setItem(STORAGE_MUSIC_PREF, String(enabled));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+
+        function loadTiltPreference() {
+          try {
+            return localStorage.getItem(STORAGE_TILT_PREF) === "true";
+          } catch {
+            return false;
+          }
+        }
+
+        function saveTiltPreference(enabled) {
+          try {
+            localStorage.setItem(STORAGE_TILT_PREF, String(enabled));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+
+        // =====================================================================
+        // 4B. PHONE MOTION SENSOR CONTROLLER (GYROSCOPE & ACCELEROMETER)
+        // =====================================================================
+        const SensorController = {
+          enabled: false,
+          listening: false,
+          tiltAxis: 0, // Continuous steering value in [-1, 1]
+          hasOrientationData: false,
+          deadzoneDeg: 3.0,
+          maxTiltDeg: 24.0,
+
+          getScreenAngle() {
+            if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === "number") {
+              return window.screen.orientation.angle;
+            }
+            if (typeof window.orientation === "number") {
+              return window.orientation;
+            }
+            return 0;
+          },
+
+          applyTiltDegrees(deg) {
+            if (typeof deg !== "number" || !Number.isFinite(deg)) return;
+            const absDeg = Math.abs(deg);
+            let targetAxis = 0;
+
+            if (absDeg > this.deadzoneDeg) {
+              const effective = absDeg - this.deadzoneDeg;
+              const range = this.maxTiltDeg - this.deadzoneDeg;
+              targetAxis = Math.sign(deg) * Math.min(1, effective / range);
+            }
+
+            // Smooth sensor noise without sluggish lag
+            this.tiltAxis += (targetAxis - this.tiltAxis) * 0.35;
+          },
+
+          onDeviceOrientation(e) {
+            if (!SensorController.enabled) return;
+            if (e.gamma === null && e.beta === null) return;
+
+            SensorController.hasOrientationData = true;
+            const angle = SensorController.getScreenAngle();
+            let tiltDeg = 0;
+
+            if (angle === 90) {
+              tiltDeg = e.beta || 0;
+            } else if (angle === -90 || angle === 270) {
+              tiltDeg = -(e.beta || 0);
+            } else if (angle === 180) {
+              tiltDeg = -(e.gamma || 0);
+            } else {
+              tiltDeg = e.gamma || 0;
+            }
+
+            SensorController.applyTiltDegrees(tiltDeg);
+          },
+
+          // Fallback for devices that emit accelerationIncludingGravity without orientation
+          onDeviceMotion(e) {
+            if (!SensorController.enabled || SensorController.hasOrientationData) return;
+            const acc = e.accelerationIncludingGravity;
+            if (!acc || typeof acc.x !== "number") return;
+
+            const angle = SensorController.getScreenAngle();
+            let lateralG = 0;
+
+            if (angle === 90) {
+              lateralG = acc.y || 0;
+            } else if (angle === -90 || angle === 270) {
+              lateralG = -(acc.y || 0);
+            } else {
+              // Standard portrait: tilting right yields negative x on most mobile browsers
+              lateralG = -(acc.x || 0);
+            }
+
+            // Convert lateral gravity (~0..9.8) into equivalent tilt degrees
+            const equivDeg = clamp((lateralG / 9.81) * 90, -45, 45);
+            SensorController.applyTiltDegrees(equivDeg);
+          },
+
+          attachListeners() {
+            if (this.listening) return;
+            window.addEventListener("deviceorientation", this.onDeviceOrientation, true);
+            window.addEventListener("devicemotion", this.onDeviceMotion, true);
+            this.listening = true;
+          },
+
+          detachListeners() {
+            if (!this.listening) return;
+            window.removeEventListener("deviceorientation", this.onDeviceOrientation, true);
+            window.removeEventListener("devicemotion", this.onDeviceMotion, true);
+            this.listening = false;
+            this.tiltAxis = 0;
+          },
+
+          async enable(fromUserGesture) {
+            const hasOrientationAPI = "DeviceOrientationEvent" in window;
+            const hasMotionAPI = "DeviceMotionEvent" in window;
+
+            if (!hasOrientationAPI && !hasMotionAPI) {
+              if (fromUserGesture) {
+                spawnFloatingText(player.x, player.y - 44, "NO MOTION SENSOR", "#facc15");
+              }
+              return false;
+            }
+
+            // iOS 13+ requires explicit permission requested inside a tap/click handler
+            try {
+              if (
+                hasOrientationAPI &&
+                typeof window.DeviceOrientationEvent.requestPermission === "function"
+              ) {
+                if (!fromUserGesture) return false;
+                const perm = await window.DeviceOrientationEvent.requestPermission();
+                if (perm !== "granted") {
+                  spawnFloatingText(player.x, player.y - 44, "SENSOR DENIED", "#ef4444");
+                  return false;
+                }
+              }
+
+              if (
+                hasMotionAPI &&
+                typeof window.DeviceMotionEvent.requestPermission === "function"
+              ) {
+                if (!fromUserGesture) return false;
+                await window.DeviceMotionEvent.requestPermission().catch(() => {});
+              }
+            } catch {
+              if (fromUserGesture) {
+                spawnFloatingText(player.x, player.y - 44, "SENSOR BLOCKED", "#ef4444");
+              }
+              return false;
+            }
+
+            this.enabled = true;
+            this.hasOrientationData = false;
+            this.tiltAxis = 0;
+            this.attachListeners();
+            saveTiltPreference(true);
+            updateTiltButtonUI();
+            if (fromUserGesture && state.mode === "PLAYING") {
+              spawnFloatingText(player.x, player.y - 44, "TILT CONTROL ON", "#38bdf8");
+            }
+            return true;
+          },
+
+          disable() {
+            this.enabled = false;
+            this.detachListeners();
+            saveTiltPreference(false);
+            updateTiltButtonUI();
+          },
+
+          async toggle() {
+            AudioEngine.ensureContext();
+            if (this.enabled) {
+              this.disable();
+              AudioEngine.playTone(392, 0.08, "triangle", 0.08);
+            } else {
+              const ok = await this.enable(true);
+              if (ok) {
+                AudioEngine.playTone(659.25, 0.1, "triangle", 0.1);
+              }
+            }
+          }
+        };
+
+        // =====================================================================
+        // 5. CANVAS SIZING & STARFIELD INITIALIZATION
+        // =====================================================================
+        function resizeCanvas() {
+          const wrap = canvas.parentElement;
+          const rect = wrap.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          state.width = Math.max(280, Math.floor(rect.width));
+          state.height = Math.max(320, Math.floor(rect.height));
+
+          canvas.width = state.width * dpr;
+          canvas.height = state.height * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          // Keep rocket anchored cleanly near bottom of stage
+          player.y = state.height - 64;
+          player.x = clamp(player.x, 26, state.width - 26);
+
+          if (state.stars.length === 0) {
+            initStars();
+          }
+        }
+
+        function initStars() {
+          state.stars = [];
+          const count = 75;
+          for (let i = 0; i < count; i++) {
+            const layer = Math.random();
+            state.stars.push({
+              x: Math.random() * state.width,
+              y: Math.random() * state.height,
+              radius: 0.7 + layer * 1.6,
+              speed: 24 + layer * 95,
+              alpha: 0.25 + layer * 0.65,
+              twinkle: Math.random() * Math.PI * 2
+            });
+          }
+        }
+
+        function clamp(val, min, max) {
+          return Math.max(min, Math.min(max, val));
+        }
+
+        // =====================================================================
+        // 6. HUD & UI SYNC
+        // =====================================================================
+        function updateMusicButtonUI() {
+          if (AudioEngine.musicEnabled) {
+            musicToggleBtn.classList.remove("muted");
+            musicToggleBtn.setAttribute("aria-pressed", "true");
+            musicIcon.textContent = "♪";
+            musicLabel.textContent = "Music On";
+          } else {
+            musicToggleBtn.classList.add("muted");
+            musicToggleBtn.setAttribute("aria-pressed", "false");
+            musicIcon.textContent = "✕";
+            musicLabel.textContent = "Music Off";
+          }
+        }
+
+        function renderLivesHUD() {
+          hudLives.innerHTML = "";
+          for (let i = 0; i < MAX_LIVES; i++) {
+            const span = document.createElement("span");
+            span.className = "life-heart" + (i >= state.lives ? " lost" : "");
+            span.innerHTML =
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="' +
+              (i < state.lives ? "#ef4444" : "#64748b") +
+              '" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+            hudLives.appendChild(span);
+          }
+          const count = document.createElement("span");
+          count.className = "lives-count-text";
+          count.textContent = state.lives + "/" + MAX_LIVES;
+          hudLives.appendChild(count);
+          hudLives.setAttribute("aria-label", state.lives + " of " + MAX_LIVES + " lives remaining");
+        }
+
+        function updateTiltButtonUI() {
+          if (SensorController.enabled) {
+            tiltToggleBtn.classList.remove("muted");
+            tiltToggleBtn.classList.add("active-sensor");
+            tiltToggleBtn.setAttribute("aria-pressed", "true");
+            tiltLabel.textContent = "Tilt On";
+            tiltStatusSep.hidden = false;
+            tiltStatus.hidden = false;
+          } else {
+            tiltToggleBtn.classList.add("muted");
+            tiltToggleBtn.classList.remove("active-sensor");
+            tiltToggleBtn.setAttribute("aria-pressed", "false");
+            tiltLabel.textContent = "Tilt Off";
+            tiltStatusSep.hidden = true;
+            tiltStatus.hidden = true;
+          }
+        }
+
+        function updateHUD() {
+          hudScore.textContent = String(state.score);
+          hudBest.textContent = String(state.bestScore);
+
+          if (state.boostTimer > 0) {
+            hudScore.classList.add("boosted");
+          } else {
+            hudScore.classList.remove("boosted");
+          }
+
+          // Shield indicator
+          if (state.hasShield) {
+            shieldStatus.textContent = "Shield: Active (1 Hit)";
+            shieldStatus.classList.add("shield-active");
+          } else {
+            shieldStatus.textContent = "Shield: None";
+            shieldStatus.classList.remove("shield-active");
+          }
+
+          // Speed Boost multiplier indicator
+          if (state.boostTimer > 0) {
+            boostStatus.textContent = "Speed Boost: " + state.scoreMultiplier + "x · " + state.boostTimer.toFixed(1) + "s";
+            boostStatus.classList.add("boost-active");
+            boostBarTrack.hidden = false;
+            boostBarFill.style.width = clamp((state.boostTimer / BOOST_DURATION) * 100, 0, 100) + "%";
+          } else {
+            boostStatus.textContent = "Multiplier: 1x";
+            boostStatus.classList.remove("boost-active");
+            boostBarTrack.hidden = true;
+          }
+
+          // Live Tilt Sensor meter dot position
+          if (SensorController.enabled) {
+            const pct = 50 + clamp(SensorController.tiltAxis, -1, 1) * 40;
+            tiltMeterDot.style.left = pct.toFixed(1) + "%";
+          }
+        }
+
+        // =====================================================================
+        // 7. ENTITY SPAWNERS (ASTEROIDS, POWER-UPS, PARTICLES, POPUPS)
+        // =====================================================================
+        const ASTEROID_PALETTES = [
+          { fill: "#64748b", stroke: "#94a3b8", crater: "#475569" },
+          { fill: "#85584a", stroke: "#b8826f", crater: "#5c3b31" },
+          { fill: "#6b5b7b", stroke: "#9d8ab0", crater: "#4b3e58" }
+        ];
+
+        function spawnAsteroid() {
+          const difficulty = Math.min(state.elapsedTime / 45, 1); // Ramps over 45s
+          const radius = 16 + Math.random() * 20;
+          const x = radius + 8 + Math.random() * Math.max(20, state.width - (radius + 8) * 2);
+          const baseSpeed = 145 + difficulty * 185 + Math.random() * 75;
+          const palette = ASTEROID_PALETTES[Math.floor(Math.random() * ASTEROID_PALETTES.length)];
+
+          // Generate irregular rocky polygon vertices
+          const vertexCount = 8 + Math.floor(Math.random() * 4);
+          const vertices = [];
+          for (let i = 0; i < vertexCount; i++) {
+            const angle = (i / vertexCount) * Math.PI * 2;
+            const jitter = 0.76 + Math.random() * 0.32;
+            vertices.push({
+              angle,
+              dist: radius * jitter
+            });
+          }
+
+          // Small surface craters
+          const craters = [
+            { x: (Math.random() - 0.5) * radius * 0.7, y: (Math.random() - 0.5) * radius * 0.7, r: radius * 0.22 },
+            { x: (Math.random() - 0.5) * radius * 0.7, y: (Math.random() - 0.5) * radius * 0.7, r: radius * 0.15 }
+          ];
+
+          state.asteroids.push({
+            x,
+            y: -radius - 16,
+            radius,
+            vx: (Math.random() - 0.5) * (35 + difficulty * 45),
+            vy: baseSpeed,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 2.6,
+            palette,
+            vertices,
+            craters
+          });
+        }
+
+        function spawnPowerUp() {
+          // Bias slightly toward Shield if player doesn't have one, otherwise 50/50
+          const roll = Math.random();
+          const type = !state.hasShield && roll < 0.55 ? "shield" : roll < 0.45 ? "shield" : "speedBoost";
+          const radius = 17;
+          const x = radius + 16 + Math.random() * Math.max(20, state.width - (radius + 16) * 2);
+
+          state.powerUps.push({
+            type, // 'shield' | 'speedBoost'
+            x,
+            y: -radius - 16,
+            radius,
+            vy: 125 + Math.random() * 25,
+            bobPhase: Math.random() * Math.PI * 2
+          });
+        }
+
+        function spawnBurst(x, y, color, count, speedMax) {
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 35 + Math.random() * (speedMax || 150);
+            state.particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 0.35 + Math.random() * 0.35,
+              maxLife: 0.7,
+              size: 2 + Math.random() * 3.5,
+              color
+            });
+          }
+        }
+
+        function spawnFloatingText(x, y, text, color) {
+          state.floatingTexts.push({
+            x: clamp(x, 54, state.width - 54),
+            y,
+            text,
+            color,
+            life: 1.0,
+            maxLife: 1.0
+          });
+        }
+
+        // =====================================================================
+        // 8. GAME LIFECYCLE CONTROLS (START, PAUSE, RESUME, GAME OVER)
+        // =====================================================================
+        function resetGameData() {
+          state.score = 0;
+          state.lives = MAX_LIVES;
+          state.elapsedTime = 0;
+          state.secondAccumulator = 0;
+          state.powerUpsCollected = 0;
+          state.hasShield = false;
+          state.shieldPulse = 0;
+          state.boostTimer = 0;
+          state.scoreMultiplier = 1;
+          state.asteroidSpawnTimer = 0.55;
+          state.powerUpSpawnTimer = 6.5 + Math.random() * 4;
+          state.shakeTime = 0;
+          state.flashAlpha = 0;
+
+          state.asteroids = [];
+          state.powerUps = [];
+          state.particles = [];
+          state.floatingTexts = [];
+
+          player.x = state.width / 2;
+          player.y = state.height - 64;
+          player.vx = 0;
+          player.tilt = 0;
+          player.invulnTimer = 0;
+
+          renderLivesHUD();
+          updateHUD();
+        }
+
+        function startGame() {
+          resetGameData();
+          state.mode = "PLAYING";
+
+          titleOverlay.classList.add("hidden");
+          pauseOverlay.classList.add("hidden");
+          gameOverOverlay.classList.add("hidden");
+          pauseBtn.hidden = false;
+          pauseBtn.textContent = "Pause";
+
+          AudioEngine.ensureContext();
+          AudioEngine.playStart();
+          AudioEngine.startMusic();
+        }
+
+        function pauseGame() {
+          if (state.mode !== "PLAYING") return;
+          state.mode = "PAUSED";
+          pauseOverlay.classList.remove("hidden");
+          pauseBtn.textContent = "Resume";
+          AudioEngine.stopMusic();
+        }
+
+        function resumeGame() {
+          if (state.mode !== "PAUSED") return;
+          state.mode = "PLAYING";
+          pauseOverlay.classList.add("hidden");
+          pauseBtn.textContent = "Pause";
+          AudioEngine.startMusic();
+        }
+
+        function backToTitle() {
+          state.mode = "TITLE_MENU";
+          AudioEngine.stopMusic();
+          pauseOverlay.classList.add("hidden");
+          gameOverOverlay.classList.add("hidden");
+          titleOverlay.classList.remove("hidden");
+          pauseBtn.hidden = true;
+          resetGameData();
+        }
+
+        function triggerGameOver() {
+          state.mode = "GAME_OVER";
+          AudioEngine.stopMusic();
+          AudioEngine.playGameOver();
+          pauseBtn.hidden = true;
+
+          const isNewBest = state.score > state.bestScore;
+          if (isNewBest) {
+            state.bestScore = state.score;
+            saveHighScore(state.bestScore);
+          }
+
+          updateHUD();
+          finalScoreVal.textContent = String(state.score);
+          finalBestVal.textContent = String(state.bestScore);
+          finalTimeVal.textContent = Math.floor(state.elapsedTime) + "s";
+          finalPowerUpsVal.textContent = String(state.powerUpsCollected);
+          newBestNote.classList.toggle("hidden", !isNewBest);
+
+          gameOverOverlay.classList.remove("hidden");
+        }
+
+        // =====================================================================
+        // 9. UPDATE LOOP (PHYSICS, POWER-UPS, COLLISIONS, SCORING)
+        // =====================================================================
+        function update(dt) {
+          // Starfield always animates softly; accelerates during Speed Boost
+          const starSpeedScale = state.mode === "PLAYING" ? (state.boostTimer > 0 ? 2.4 : 1) : 0.45;
+          for (let i = 0; i < state.stars.length; i++) {
+            const s = state.stars[i];
+            s.y += s.speed * starSpeedScale * dt;
+            s.twinkle += dt * 2.5;
+            if (s.y > state.height + 4) {
+              s.y = -4;
+              s.x = Math.random() * state.width;
+            }
+          }
+
+          if (state.mode !== "PLAYING") return;
+
+          state.elapsedTime += dt;
+          state.secondAccumulator += dt;
+          state.shieldPulse += dt * 4;
+          player.thrustPhase += dt * 22;
+
+          // Screen shake & flash decay
+          if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+          if (state.flashAlpha > 0) state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.2);
+          if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+          // Speed Boost timer & multiplier management
+          if (state.boostTimer > 0) {
+            state.boostTimer = Math.max(0, state.boostTimer - dt);
+            state.scoreMultiplier = state.boostTimer > 0 ? BOOST_MULTIPLIER : 1;
+            if (state.boostTimer === 0) {
+              spawnFloatingText(player.x, player.y - 42, "1x NORMAL", "#94a3b8");
+            }
+          } else {
+            state.scoreMultiplier = 1;
+          }
+
+          // Feature 1: Score increases every second you survive (multiplied by Speed Boost!)
+          while (state.secondAccumulator >= 1.0) {
+            state.secondAccumulator -= 1.0;
+            const gained = 1 * state.scoreMultiplier;
+            state.score += gained;
+            if (state.score > state.bestScore) {
+              state.bestScore = state.score;
+              saveHighScore(state.bestScore);
+            }
+            if (state.scoreMultiplier > 1) {
+              spawnFloatingText(player.x, player.y - 36, "+" + gained, "#34d399");
+            }
+          }
+
+          // Player horizontal steering (Keyboard -> Touch/Pointer -> Phone Tilt Sensor)
+          let moveDir = 0;
+          if (input.left) moveDir -= 1;
+          if (input.right) moveDir += 1;
+          if (moveDir === 0 && input.pointerActive) {
+            moveDir = input.pointerSide;
+          }
+          if (moveDir === 0 && SensorController.enabled) {
+            moveDir = SensorController.tiltAxis;
+          }
+
+          const moveSpeed = player.speed * (state.boostTimer > 0 ? 1.15 : 1);
+          const targetVx = moveDir * moveSpeed;
+          player.vx += (targetVx - player.vx) * Math.min(1, dt * 16);
+          player.x = clamp(player.x + player.vx * dt, 24, state.width - 24);
+          player.tilt = clamp(player.vx / moveSpeed, -1, 1) * 0.24;
+
+          // Emit subtle rocket thruster sparks
+          if (Math.random() < 0.75) {
+            state.particles.push({
+              x: player.x + (Math.random() - 0.5) * 8,
+              y: player.y + 22,
+              vx: (Math.random() - 0.5) * 28,
+              vy: 85 + Math.random() * 65,
+              life: 0.22 + Math.random() * 0.14,
+              maxLife: 0.36,
+              size: 2 + Math.random() * 2,
+              color: state.boostTimer > 0 ? "#34d399" : Math.random() < 0.5 ? "#f97316" : "#facc15"
+            });
+          }
+
+          // Asteroid spawning (difficulty scales smoothly over time)
+          state.asteroidSpawnTimer -= dt;
+          if (state.asteroidSpawnTimer <= 0) {
+            spawnAsteroid();
+            const difficulty = Math.min(state.elapsedTime / 50, 1);
+            const minInterval = 0.26;
+            const maxInterval = 0.72 - difficulty * 0.36;
+            state.asteroidSpawnTimer = minInterval + Math.random() * Math.max(0.12, maxInterval - minInterval);
+          }
+
+          // Power-up spawning (Shield and Speed Boost appear randomly)
+          state.powerUpSpawnTimer -= dt;
+          if (state.powerUpSpawnTimer <= 0) {
+            spawnPowerUp();
+            state.powerUpSpawnTimer = 7.5 + Math.random() * 6.5;
+          }
+
+          // Update Asteroids & check collisions with rocket
+          const fallFactor = state.boostTimer > 0 ? 1.35 : 1.0; // Feels faster during Speed Boost
+          const playerHitRadius = 15;
+
+          for (let i = state.asteroids.length - 1; i >= 0; i--) {
+            const a = state.asteroids[i];
+            a.x += a.vx * dt;
+            a.y += a.vy * fallFactor * dt;
+            a.rot += a.rotSpeed * dt;
+
+            // Bounce gently off side walls
+            if (a.x < a.radius && a.vx < 0) a.vx *= -1;
+            if (a.x > state.width - a.radius && a.vx > 0) a.vx *= -1;
+
+            // Remove offscreen asteroids
+            if (a.y > state.height + a.radius + 30) {
+              state.asteroids.splice(i, 1);
+              continue;
+            }
+
+            // Circle-to-circle collision check
+            const dx = a.x - player.x;
+            const dy = a.y - player.y;
+            const hitDist = a.radius * 0.84 + playerHitRadius;
+
+            if (dx * dx + dy * dy < hitDist * hitDist && player.invulnTimer <= 0) {
+              if (state.hasShield) {
+                // Shield absorbs 1 collision!
+                state.hasShield = false;
+                player.invulnTimer = 1.1;
+                state.flashColor = "#38bdf8";
+                state.flashAlpha = 0.28;
+                if (!REDUCED_MOTION) {
+                  state.shakeTime = 0.2;
+                  state.shakeStrength = 5;
+                }
+                spawnBurst(player.x, player.y, "#38bdf8", 22, 185);
+                spawnBurst(a.x, a.y, a.palette.stroke, 12, 140);
+                spawnFloatingText(player.x, player.y - 38, "SHIELD SAVED!", "#38bdf8");
+                AudioEngine.playShieldBreak();
+                state.asteroids.splice(i, 1);
+              } else {
+                // Lose 1 life
+                state.lives = Math.max(0, state.lives - 1);
+                player.invulnTimer = 1.5;
+                state.flashColor = "#ef4444";
+                state.flashAlpha = 0.35;
+                if (!REDUCED_MOTION) {
+                  state.shakeTime = 0.32;
+                  state.shakeStrength = 8;
+                }
+                spawnBurst(player.x, player.y, "#ef4444", 20, 190);
+                spawnBurst(a.x, a.y, a.palette.stroke, 14, 150);
+                spawnFloatingText(player.x, player.y - 38, "-1 LIFE", "#ef4444");
+                AudioEngine.playHit();
+                state.asteroids.splice(i, 1);
+                renderLivesHUD();
+
+                if (state.lives <= 0) {
+                  triggerGameOver();
+                  return;
+                }
+              }
+            }
+          }
+
+          // Update Power-Ups & check pickup collisions
+          for (let i = state.powerUps.length - 1; i >= 0; i--) {
+            const p = state.powerUps[i];
+            p.y += p.vy * dt;
+            p.bobPhase += dt * 4.5;
+
+            if (p.y > state.height + p.radius + 25) {
+              state.powerUps.splice(i, 1);
+              continue;
+            }
+
+            const dx = p.x - player.x;
+            const dy = p.y - player.y;
+            const collectDist = p.radius + 20;
+
+            if (dx * dx + dy * dy < collectDist * collectDist) {
+              state.powerUpsCollected += 1;
+
+              if (p.type === "shield") {
+                if (state.hasShield) {
+                  // Already shielded: grant +5 bonus points
+                  state.score += 5;
+                  spawnFloatingText(p.x, p.y - 16, "SHIELD +5", "#38bdf8");
+                } else {
+                  state.hasShield = true;
+                  spawnFloatingText(p.x, p.y - 16, "SHIELD ON!", "#38bdf8");
+                }
+                spawnBurst(p.x, p.y, "#38bdf8", 18, 155);
+                AudioEngine.playShieldPickup();
+              } else {
+                // Speed Boost: activates or refreshes 2x score multiplier
+                state.boostTimer = BOOST_DURATION;
+                state.scoreMultiplier = BOOST_MULTIPLIER;
+                spawnBurst(p.x, p.y, "#34d399", 20, 175);
+                spawnFloatingText(p.x, p.y - 16, "2X SPEED BOOST!", "#34d399");
+                AudioEngine.playBoostPickup();
+              }
+
+              if (state.score > state.bestScore) {
+                state.bestScore = state.score;
+                saveHighScore(state.bestScore);
+              }
+              state.powerUps.splice(i, 1);
+            }
+          }
+
+          // Update Particles
+          for (let i = state.particles.length - 1; i >= 0; i--) {
+            const pt = state.particles[i];
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              state.particles.splice(i, 1);
+            }
+          }
+
+          // Update Floating Texts
+          for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = state.floatingTexts[i];
+            ft.y -= 36 * dt;
+            ft.life -= dt;
+            if (ft.life <= 0) {
+              state.floatingTexts.splice(i, 1);
+            }
+          }
+
+          updateHUD();
+        }
+
+        // =====================================================================
+        // 10. CANVAS RENDERING (CLEAN, COLORFUL VECTOR ARCADE GRAPHICS)
+        // =====================================================================
+        function draw() {
+          ctx.save();
+
+          // Apply subtle screen shake on collision
+          if (state.shakeTime > 0 && !REDUCED_MOTION) {
+            const mag = state.shakeStrength * (state.shakeTime / 0.32);
+            ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+          }
+
+          // Deep Space Gradient Background
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, state.height);
+          bgGrad.addColorStop(0, "#060914");
+          bgGrad.addColorStop(0.55, "#0b1226");
+          bgGrad.addColorStop(1, "#111a33");
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, state.width, state.height);
+
+          // Subtle ambient nebula glow
+          const nebGrad = ctx.createRadialGradient(
+            state.width * 0.78,
+            state.height * 0.25,
+            10,
+            state.width * 0.78,
+            state.height * 0.25,
+            state.width * 0.55
+          );
+          nebGrad.addColorStop(0, state.boostTimer > 0 ? "rgba(52, 211, 153, 0.10)" : "rgba(56, 189, 248, 0.08)");
+          nebGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = nebGrad;
+          ctx.fillRect(0, 0, state.width, state.height);
+
+          // Parallax Stars & Speed Streaks during Speed Boost
+          for (let i = 0; i < state.stars.length; i++) {
+            const s = state.stars[i];
+            const twinkleAlpha = s.alpha * (0.75 + 0.25 * Math.sin(s.twinkle));
+            ctx.fillStyle = "rgba(226, 232, 240, " + twinkleAlpha.toFixed(2) + ")";
+
+            if (state.boostTimer > 0 && state.mode === "PLAYING") {
+              ctx.fillRect(s.x, s.y - 10, Math.max(1.2, s.radius * 0.9), 14 + s.radius * 4);
+            } else {
+              ctx.beginPath();
+              ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Draw Power-Ups
+          for (let i = 0; i < state.powerUps.length; i++) {
+            drawPowerUp(state.powerUps[i]);
+          }
+
+          // Draw Asteroids
+          for (let i = 0; i < state.asteroids.length; i++) {
+            drawAsteroid(state.asteroids[i]);
+          }
+
+          // Draw Particles
+          for (let i = 0; i < state.particles.length; i++) {
+            const pt = state.particles[i];
+            const alpha = clamp(pt.life / pt.maxLife, 0, 1);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          // Draw Player Rocket (blinks briefly while invulnerable)
+          if (state.mode !== "GAME_OVER") {
+            const blinkHide = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0;
+            if (!blinkHide) {
+              drawRocket();
+            }
+          }
+
+          // Draw Floating Popups
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "700 13px 'Trebuchet MS', system-ui, sans-serif";
+          for (let i = 0; i < state.floatingTexts.length; i++) {
+            const ft = state.floatingTexts[i];
+            ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+          }
+          ctx.globalAlpha = 1;
+
+          // Impact / Shield Screen Flash
+          if (state.flashAlpha > 0) {
+            ctx.globalAlpha = state.flashAlpha;
+            ctx.fillStyle = state.flashColor;
+            ctx.fillRect(0, 0, state.width, state.height);
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.restore();
+        }
+
+        function drawRocket() {
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(player.tilt);
+
+          const isBoosted = state.boostTimer > 0;
+
+          // Active Shield Aura Ring
+          if (state.hasShield) {
+            const pulse = 30 + Math.sin(state.shieldPulse) * 2.5;
+            ctx.save();
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.5;
+            ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+            ctx.beginPath();
+            ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Rotating arc highlight on shield
+            ctx.strokeStyle = "#bae6fd";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, pulse + 3, state.shieldPulse * 0.8, state.shieldPulse * 0.8 + 1.3);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Animated Thruster Flame
+          const flameLen = (isBoosted ? 26 : 16) + Math.sin(player.thrustPhase) * 4;
+          ctx.fillStyle = isBoosted ? "#34d399" : "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(-7, 17);
+          ctx.lineTo(7, 17);
+          ctx.lineTo(0, 17 + flameLen);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = isBoosted ? "#fef08a" : "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(-3.5, 17);
+          ctx.lineTo(3.5, 17);
+          ctx.lineTo(0, 17 + flameLen * 0.62);
+          ctx.closePath();
+          ctx.fill();
+
+          // Left & Right Swept Fins
+          ctx.fillStyle = isBoosted ? "#10b981" : "#ea580c";
+          ctx.beginPath();
+          ctx.moveTo(-10, 4);
+          ctx.lineTo(-19, 19);
+          ctx.lineTo(-8, 16);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(10, 4);
+          ctx.lineTo(19, 19);
+          ctx.lineTo(8, 16);
+          ctx.closePath();
+          ctx.fill();
+
+          // Main Rocket Fuselage
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.quadraticCurveTo(13, -8, 10, 17);
+          ctx.lineTo(-10, 17);
+          ctx.quadraticCurveTo(-13, -8, 0, -24);
+          ctx.closePath();
+          ctx.fill();
+
+          // Painted Nose Cone
+          ctx.fillStyle = isBoosted ? "#34d399" : "#f97316";
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.quadraticCurveTo(8, -14, 8, -9);
+          ctx.lineTo(-8, -9);
+          ctx.quadraticCurveTo(-8, -14, 0, -24);
+          ctx.closePath();
+          ctx.fill();
+
+          // Cockpit Window
+          ctx.fillStyle = "#0ea5e9";
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#bae6fd";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        function drawAsteroid(a) {
+          ctx.save();
+          ctx.translate(a.x, a.y);
+          ctx.rotate(a.rot);
+
+          // Main rocky body
+          ctx.fillStyle = a.palette.fill;
+          ctx.strokeStyle = a.palette.stroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let i = 0; i < a.vertices.length; i++) {
+            const v = a.vertices[i];
+            const px = Math.cos(v.angle) * v.dist;
+            const py = Math.sin(v.angle) * v.dist;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Craters
+          ctx.fillStyle = a.palette.crater;
+          for (let i = 0; i < a.craters.length; i++) {
+            const c = a.craters[i];
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+
+        function drawPowerUp(p) {
+          const isShield = p.type === "shield";
+          const primary = isShield ? "#38bdf8" : "#34d399";
+          const secondary = isShield ? "#bae6fd" : "#fde047";
+          const bobScale = 1 + Math.sin(p.bobPhase) * 0.08;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.scale(bobScale, bobScale);
+
+          // Outer glow ring
+          ctx.fillStyle = isShield ? "rgba(56, 189, 248, 0.2)" : "rgba(52, 211, 153, 0.2)";
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius + 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Core orb
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = primary;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (isShield) {
+            // Shield crest emblem
+            ctx.fillStyle = primary;
+            ctx.strokeStyle = secondary;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -9);
+            ctx.lineTo(8, -5);
+            ctx.lineTo(7, 3);
+            ctx.quadraticCurveTo(0, 10, 0, 10);
+            ctx.quadraticCurveTo(0, 10, -7, 3);
+            ctx.lineTo(-8, -5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Speed Boost double-chevron emblem
+            ctx.strokeStyle = secondary;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            ctx.beginPath();
+            ctx.moveTo(-6, 1);
+            ctx.lineTo(0, -6);
+            ctx.lineTo(6, 1);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-6, 7);
+            ctx.lineTo(0, 0);
+            ctx.lineTo(6, 7);
+            ctx.stroke();
+          }
+
+          // Small readable label beneath orb
+          ctx.font = "700 10px 'Trebuchet MS', system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = secondary;
+          ctx.fillText(isShield ? "SHIELD" : "2X BOOST", 0, p.radius + 5);
+
+          ctx.restore();
+        }
+
+        // =====================================================================
+        // 11. INPUT HANDLING (KEYBOARD, CANVAS TAP/DRAG, TOUCH BUTTONS)
+        // =====================================================================
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+            input.left = true;
+          } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+            input.right = true;
+          } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+            if (state.mode === "PLAYING") pauseGame();
+            else if (state.mode === "PAUSED") resumeGame();
+          } else if (e.key === "m" || e.key === "M") {
+            AudioEngine.toggleMusic();
+          } else if (e.key === " " || e.key === "Enter") {
+            if (state.mode === "TITLE_MENU" || state.mode === "GAME_OVER") {
+              e.preventDefault();
+              startGame();
+            }
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+            input.left = false;
+          } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+            input.right = false;
+          }
+        });
+
+        // Direct tap/hold on left or right side of canvas for mobile & mouse
+        function handleCanvasPointer(e) {
+          if (state.mode !== "PLAYING") return;
+          const rect = canvas.getBoundingClientRect();
+          const relX = e.clientX - rect.left;
+          input.pointerActive = true;
+          input.pointerSide = relX < rect.width / 2 ? -1 : 1;
+        }
+
+        canvas.addEventListener("pointerdown", (e) => {
+          AudioEngine.ensureContext();
+          handleCanvasPointer(e);
+        });
+        canvas.addEventListener("pointermove", (e) => {
+          if (input.pointerActive) handleCanvasPointer(e);
+        });
+        window.addEventListener("pointerup", () => {
+          input.pointerActive = false;
+          input.pointerSide = 0;
+        });
+        window.addEventListener("pointercancel", () => {
+          input.pointerActive = false;
+          input.pointerSide = 0;
+        });
+
+        // Dedicated Bottom Mobile Control Pads
+        function bindSteerButton(btn, direction) {
+          const activate = (e) => {
+            e.preventDefault();
+            AudioEngine.ensureContext();
+            if (direction === "left") input.left = true;
+            else input.right = true;
+            btn.classList.add("active");
+          };
+          const deactivate = () => {
+            if (direction === "left") input.left = false;
+            else input.right = false;
+            btn.classList.remove("active");
+          };
+
+          btn.addEventListener("pointerdown", activate);
+          btn.addEventListener("pointerup", deactivate);
+          btn.addEventListener("pointerleave", deactivate);
+          btn.addEventListener("pointercancel", deactivate);
+        }
+
+        bindSteerButton(leftTouchBtn, "left");
+        bindSteerButton(rightTouchBtn, "right");
+
+        // UI Button Listeners
+        startBtn.addEventListener("click", startGame);
+        restartBtn.addEventListener("click", startGame);
+        resumeBtn.addEventListener("click", resumeGame);
+        quitToMenuBtn.addEventListener("click", backToTitle);
+        musicToggleBtn.addEventListener("click", () => AudioEngine.toggleMusic());
+        tiltToggleBtn.addEventListener("click", () => SensorController.toggle());
+        pauseBtn.addEventListener("click", () => {
+          if (state.mode === "PLAYING") pauseGame();
+          else if (state.mode === "PAUSED") resumeGame();
+        });
+
+        window.addEventListener("resize", resizeCanvas);
+
+        // =====================================================================
+        // 12. MAIN ANIMATION LOOP & BOOTSTRAP
+        // =====================================================================
+        let lastFrameTime = performance.now();
+
+        function loop(now) {
+          const dt = Math.min((now - lastFrameTime) / 1000, 0.05); // Cap delta for tab-switch safety
+          lastFrameTime = now;
+
+          update(dt);
+          draw();
+
+          requestAnimationFrame(loop);
+        }
+
+        // Initialize UI, restore non-iOS sensor preference if saved, and start loop
+        resizeCanvas();
+        updateMusicButtonUI();
+        if (loadTiltPreference()) {
+          SensorController.enable(false);
+        } else {
+          updateTiltButtonUI();
+        }
+        renderLivesHUD();
+        updateHUD();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
